@@ -17,8 +17,16 @@ def load_data(red_path: str, white_path: str) -> pd.DataFrame:
 
     Note: Don't forget to add the 'type' attribute.
     """
-    # TODO: Your code here
-    data = None
+    red = pd.read_csv(red_path, sep=';')
+    white = pd.read_csv(white_path, sep=';')
+
+    red['type'] = 'red'
+    white['type'] = 'white'
+
+    data = pd.concat([red, white], ignore_index=True)
+
+    # Handle missing values and duplicates
+    data = data.dropna().drop_duplicates().reset_index(drop=True)
 
     return data
 
@@ -27,7 +35,13 @@ def remove_outliers(df: pd.DataFrame, features: pd.Index) -> pd.DataFrame:
     """Removing outliers from a dataset using the IQR method."""
     df_clean = df.copy()
 
-    # TODO: Your code here
+    for feature in features:
+        q1 = df_clean[feature].quantile(0.25)
+        q3 = df_clean[feature].quantile(0.75)
+        iqr = q3 - q1
+        lower = q1 - 1.5 * iqr
+        upper = q3 + 1.5 * iqr
+        df_clean = df_clean[(df_clean[feature] >= lower) & (df_clean[feature] <= upper)]
 
     return df_clean
 
@@ -36,7 +50,7 @@ def encode_categorical_variables(data: pd.DataFrame) -> pd.DataFrame:
     """Encoding of categorical variables."""
     data_encoded = data.copy()
 
-    # TODO: Your code here
+    data_encoded = pd.get_dummies(data, columns=['type'], dtype=float)
 
     return data_encoded
 
@@ -45,8 +59,8 @@ def scale_features(
     X_train: pd.DataFrame
 ) -> np.ndarray:
     """Standartization (scaling) of features"""
-    # TODO: Your code here
-    X_train_scaled = None
+    scaler = StandardScaler()
+    X_train_scaled = scaler.fit_transform(X_train)
 
     return X_train_scaled
 
@@ -57,20 +71,29 @@ def apply_pca(X: pd.DataFrame) -> np.ndarray:
     """
     X_scaled = scale_features(X)
 
-    # TODO: Your code here
-
-    X_pca = None
+    pca = PCA(n_components=2)
+    X_pca = pca.fit_transform(X_scaled)
     return X_pca
 
 
 def perform_clustering(X_pca: np.ndarray) -> dict[str, float | np.ndarray]:
     """Performing clustering based on PCA results."""
-    # K-means
-    # TODO: Your code here
+    # Optional: grid search over the number of clusters (2..10)
+    best_score = -1.0
+    best_labels = None
+    best_k = None
+    for k in range(2, 11):
+        # K-means
+        kmeans = KMeans(n_clusters=k, n_init=10, random_state=42)
+        labels = kmeans.fit_predict(X_pca)
 
-    # Model evaluation
-    # TODO: Your code here
-    results = {'labels': [], 'silhouette_score': 0.0}
+        # Model evaluation
+        score = silhouette_score(X_pca, labels)
+        if score > best_score:
+            best_score, best_labels, best_k = score, labels, k
+
+    print(f"Optimal number of clusters: {best_k}")
+    results = {'labels': best_labels, 'silhouette_score': best_score}
 
     return results
 
